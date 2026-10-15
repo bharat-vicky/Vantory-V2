@@ -1,5 +1,6 @@
 "use client";
 
+import {InterviewLearningHub} from "@/components/interview/InterviewLearningPlan";
 import {Reminders} from "@/components/candidate/Reminders";
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
@@ -111,6 +112,7 @@ export default function CandidateDashboardPage() {
     <div className="min-h-screen bg-white text-neutral-950 font-sans p-6 md:p-10 space-y-8">
       {loadError && <div role="alert" className="border border-amber-300 bg-amber-50 p-4 rounded-xl text-sm"><p>{loadError} Displayed data may be outdated.</p><button disabled={isLoading} onClick={loadDashboardData} className="underline mt-2">Try again</button></div>}
       <Reminders/>
+      <InterviewLearningHub compact/>
       {/* Top Welcome Card */}
       <div className="bg-white border border-neutral-200 shadow-sm rounded-2xl p-6 md:p-8 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">

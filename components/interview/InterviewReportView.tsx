@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import {InterviewLearningPlan} from "./InterviewLearningPlan";
 import { FinalInterviewReport } from "@/lib/interview/types";
 export function InterviewReportView({report,onRestartNewInterview}:{report:FinalInterviewReport;onRestartNewInterview:()=>void}) {
  const display=(v:number|null)=>v===null ? "Not assessed":`${v}/100`;
@@ -11,6 +12,7 @@ export function InterviewReportView({report,onRestartNewInterview}:{report:Final
  <p className="text-sm">Previous comparable practice average: {display(report.historyProgression.previousAverage)}. Change: {report.historyProgression.improvement ?? "Not available"}.</p>
  <h2 className="font-bold">Skill coverage</h2><div>{Object.entries(report.roleReadinessBreakdown).map(([s,v])=><p key={s}>{s}: {display(v)}</p>)}</div>
  <h2 className="font-bold">Observed strengths</h2><ul className="list-disc pl-5">{report.strongestAreas.map(s=><li key={s}>{s}</li>)}</ul>
+ {report.assessmentVersion==="rubric.v2" && <InterviewLearningPlan key={report.sessionId} sessionId={report.sessionId}/>}
  <h2 className="font-bold">Next practice</h2><ul className="list-disc pl-5">{report.areasToImprove.map(s=><li key={s}>{s}</li>)}</ul><Link className="underline" href="/preparation">Open preparation tasks</Link>
  {report.preparationPlan.map(day=><div key={day.topicId || day.day} className="border rounded-xl p-4 text-sm"><strong>{day.topic}</strong><p className="mt-1">{day.whyItMatters}</p><p className="mt-2">{day.suggestedPractice}</p>{day.practiceUrl && <Link className="underline block mt-2" href={day.practiceUrl}>Open this practice task</Link>}</div>)}
  <Link className="text-sm underline" href="/career-studio">Practise a pitch or prepare career documents</Link>

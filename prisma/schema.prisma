@@ -197,6 +197,7 @@ model InterviewSession {
   readinessLevel       String?
   sessionStateJson     String                 @default("{}")
   reportSnapshotJson   String?
+  learningConsentJson String?
   prepPlanJson         String?
   assessmentVersion    String?
   startedAt            DateTime?

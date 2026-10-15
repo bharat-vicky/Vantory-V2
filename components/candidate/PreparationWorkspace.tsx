@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import Link from "next/link";
+import {InterviewLearningHub} from "@/components/interview/InterviewLearningPlan";
 import {ROLE_PLANS,roleProgress,type PlanConfig} from "@/lib/preparation/role-plans";
 
 type PublicTopic={id:string;title:string;objective:string;practice:string;resource:{title:string;url:string};quizSet:string;quiz:{id:string;prompt:string;options:string[]}[];exercise?:string};
@@ -33,7 +34,8 @@ export function PreparationWorkspace(){
  const progress=loaded?roleProgress(plan,topics,tasks):null;
  const planChanged=plan.roleId!==planDraft.roleId || plan.durationDays!==planDraft.durationDays;
  const recommended=progress?.steps.map(s=>topics.find(t=>t.id===s.topicId)!).filter(Boolean) || [];
- const visibleTopics=browseAll?topics:recommended;
+ const interviewTopics=topics.filter(t=>tasks.some(task=>task.topicId===t.id && task.source?.kind==="interview"));
+ const visibleTopics=browseAll?topics:[...recommended,...interviewTopics.filter(t=>!recommended.some(r=>r.id===t.id))];
  const draftKey=draftScope && selected?"preparation-code:"+draftScope+":"+selected:"";
  useEffect(()=>{
   setAnswers({});setResult(null);requestKey.current="";
@@ -71,6 +73,7 @@ export function PreparationWorkspace(){
    <p role="status" className="text-sm" aria-live="polite">{notice}</p>
    {!loaded && <p>Loading your practice history…</p>}
   </section>
+  <InterviewLearningHub onPracticeTopic={setSelected} refreshKey={attempts.map(a=>a.id).join(",")}/>
   {progress && <section aria-label="Preparation progress" className="bg-white border rounded-2xl p-6 space-y-4">
    <h2 className="font-bold text-lg">{ROLE_PLANS.find(r=>r.id===plan.roleId)?.title} · {plan.durationDays} day plan</h2>
    <div className="grid sm:grid-cols-3 gap-4">
@@ -109,7 +112,7 @@ export function PreparationWorkspace(){
      {!execution && <p className="text-sm">Code execution is not enabled on this deployment. You can edit your solution and complete the knowledge check.</p>}
     </fieldset>}
     {result && <div role="status" className="border p-4 rounded-xl text-sm space-y-2"><p className="font-semibold">{resultKind==="execute"?"Execution":"Knowledge"} result: {result.score}/100 {result.total!==undefined && "· "+result.passed+"/"+result.total+" cases passed"}</p>{result.review?.map(r=><div key={r.id}>{r.prompt && <p>{r.prompt}</p>}<p>{r.correct?"Correct":"Review"}: {r.explanation}</p></div>)}{result.results?.map((r,i)=><p key={i}>Case {i+1}: {r.status} {r.feedback}</p>)}</div>}
-    <details className="border-t pt-4"><summary className="font-semibold cursor-pointer">Recent attempts for this topic</summary><div className="space-y-2 mt-3">{attempts.filter(a=>a.topicId===selected).map(a=><div key={a.id} className="border rounded-lg p-3 text-sm"><p>{a.kind==="execute"?"Execution":"Knowledge"}: {a.score}/100 · {new Date(a.createdAt).toLocaleString()}</p><details><summary className="cursor-pointer">Feedback</summary>{a.result?.review?.map(r=><p className="mt-2" key={r.id}>{r.prompt} {r.explanation}</p>)}{a.result?.results?.map((r,i)=><p key={i}>Case {i+1}: {r.status} {r.feedback}</p>)}</details></div>)}<p className="text-xs text-neutral-500">Showing this topic within your 100 most recent submissions. Best scores include earlier attempts.</p></div></details>
+    <details className="border-t pt-4"><summary className="font-semibold cursor-pointer">Recent attempts for this topic</summary><div className="space-y-2 mt-3">{attempts.filter(a=>a.topicId===selected).map(a=><div key={a.id} className="border rounded-lg p-3 text-sm"><p>{a.kind==="interview-reassessment"?"Interview reassessment":a.kind==="execute"?"Execution":"Knowledge"}: {a.score}/100 · {new Date(a.createdAt).toLocaleString()}</p><details><summary className="cursor-pointer">Feedback</summary>{a.result?.review?.map(r=><p className="mt-2" key={r.id}>{r.prompt} {r.explanation}</p>)}{a.result?.results?.map((r,i)=><p key={i}>Case {i+1}: {r.status} {r.feedback}</p>)}</details></div>)}<p className="text-xs text-neutral-500">Showing this topic within your 100 most recent submissions. Best scores include earlier attempts.</p></div></details>
     <Link className="block underline" href="/mock-interview">Practise explaining what you learned</Link>
    </article>:loaded?<p>Select a topic to begin.</p>:null}
   </div>

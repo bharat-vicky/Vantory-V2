@@ -89,10 +89,6 @@ export async function endSession(userId:string,id:string) {
   await db.$transaction(async tx=>{
   const updated=await tx.interviewSession.updateMany({where:{id,userId,status:"ACTIVE",updatedAt:s.updatedAt},data:{status:"COMPLETED",overallScore:report.overallScore,readinessScore:report.readinessScore,readinessLevel:report.readinessLevel,technicalScore:report.categoryBreakdown.technicalScore,communicationScore:report.categoryBreakdown.communicationScore,roleAlignmentScore:report.categoryBreakdown.roleAlignmentScore,projectKnowledgeScore:report.categoryBreakdown.projectKnowledgeScore,behavioralScore:report.categoryBreakdown.behavioralScore,reportSnapshotJson:JSON.stringify(report),prepPlanJson:JSON.stringify(report.preparationPlan)}});
   if(updated.count!==1) throw new ApiError("Session changed. Refresh and retry ending it.",409);
-  for(const day of report.preparationPlan) if(day.topicId) {
-    const sourceJson=JSON.stringify({kind:"interview",sessionId:id,questionIndex:day.sourceQuestionIndex,reason:day.whyItMatters,targetRole:s.targetJobTitle});
-    await tx.preparationTask.upsert({where:{userId_topicId:{userId,topicId:day.topicId}},create:{userId,topicId:day.topicId,targetJobId:s.jobId,status:"TODO",sourceJson},update:{sourceJson,targetJobId:s.jobId}});
-  }
   });
   return report;
 }
