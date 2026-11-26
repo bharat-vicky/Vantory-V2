@@ -1,3 +1,4 @@
+import {getAuthAppOrigin} from "@/lib/auth/app-origin";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
@@ -34,7 +35,7 @@ function authFailure(
   error = "google_auth_failed",
   context: GoogleAuthContext | null = null,
 ) {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin;
+  const appUrl = getAuthAppOrigin(request.nextUrl.origin);
   const destination = new URL(
     context?.mode === "signup" ? "/register" : "/login",
     appUrl,
@@ -58,8 +59,7 @@ export async function GET(request: NextRequest) {
   const contextCookie = cookieStore.get(GOOGLE_AUTH_CONTEXT_COOKIE)?.value;
   const receivedState = request.nextUrl.searchParams.get("state");
   const code = request.nextUrl.searchParams.get("code");
-  await cookieStore.delete(GOOGLE_STATE_COOKIE);
-  await cookieStore.delete(GOOGLE_AUTH_CONTEXT_COOKIE);
+  for(const name of [GOOGLE_STATE_COOKIE,GOOGLE_AUTH_CONTEXT_COOKIE])cookieStore.set(name,"",{path:"/api/auth/google/callback",maxAge:0,httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax"});
   const context = decodeGoogleAuthContext(contextCookie);
 
   if (
@@ -82,10 +82,10 @@ export async function GET(request: NextRequest) {
 
   let stage = "token_exchange";
   try {
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin;
+    const appUrl = getAuthAppOrigin(request.nextUrl.origin);
     const redirectUri = getGoogleRedirectUri(
       process.env.GOOGLE_REDIRECT_URI,
-      process.env.NEXT_PUBLIC_APP_URL,
+      getAuthAppOrigin(request.nextUrl.origin),
       request.nextUrl.origin,
     );
     const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
@@ -98,6 +98,7 @@ export async function GET(request: NextRequest) {
         redirect_uri: redirectUri,
         grant_type: "authorization_code",
       }),
+      signal: AbortSignal.timeout(15000),
       cache: "no-store",
     });
 
@@ -132,6 +133,7 @@ export async function GET(request: NextRequest) {
       "https://www.googleapis.com/oauth2/v3/userinfo",
       {
         headers: { Authorization: `Bearer ${accessToken}` },
+        signal: AbortSignal.timeout(15000),
         cache: "no-store",
       },
     );
@@ -248,15 +250,10 @@ export async function GET(request: NextRequest) {
     const redirectRole = user.role === "SUPER_ADMIN" ? context.role : user.role;
     return NextResponse.redirect(new URL(getRedirectUrl(redirectRole), appUrl));
   } catch (error: unknown) {
-    const detail =
-      error instanceof Error ? error.message : "Unknown callback error.";
     console.error("Google OAuth callback failed", {
       stage,
       errorName: error instanceof Error ? error.name : "UnknownError",
-      detail: detail.replace(
-        /mongodb(?:\+srv)?:\/\/[^\s]+/gi,
-        "mongodb://[redacted]",
-      ),
+
     });
     return authFailure(request, undefined, context);
   }

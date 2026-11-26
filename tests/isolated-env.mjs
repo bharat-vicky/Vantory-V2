@@ -1,3 +1,4 @@
+delete process.env.AUTH_APP_URL;
 process.env.VANTORY_UNIT_TESTS="1";
 process.env.NODE_ENV="test";
 process.env.MONGODB_URI="mongodb://127.0.0.1:1/vantory_unit_tests?serverSelectionTimeoutMS=50";

@@ -1,3 +1,4 @@
+import {getAuthAppOrigin} from "@/lib/auth/app-origin";
 import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import {
@@ -17,7 +18,7 @@ function authRedirect(
 ) {
   const destination = new URL(
     mode === "signup" ? "/register" : "/login",
-    request.url,
+    getAuthAppOrigin(request.nextUrl.origin),
   );
   destination.searchParams.set("error", error);
   if (isPublicRegistrationRole(role)) {
@@ -63,14 +64,18 @@ export async function GET(request: NextRequest) {
   try {
     redirectUri = getGoogleRedirectUri(
       process.env.GOOGLE_REDIRECT_URI,
-      process.env.NEXT_PUBLIC_APP_URL,
+      getAuthAppOrigin(request.nextUrl.origin),
       request.nextUrl.origin,
     );
   } catch {
     return authRedirect(request, "google_unavailable", role, mode);
   }
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin;
+  if(new URL(redirectUri).origin!==request.nextUrl.origin) {
+    // State cookies must be set on the host that will receive Google's callback.
+    const canonical=new URL(request.nextUrl.pathname+request.nextUrl.search,new URL(redirectUri).origin);
+    return NextResponse.redirect(canonical);
+  }
   const state = randomBytes(32).toString("hex");
   const authorizationUrl = new URL(
     "https://accounts.google.com/o/oauth2/v2/auth",

@@ -196,3 +196,37 @@ test("Google auth start creates a state-bound authorization redirect", async () 
     else process.env.GOOGLE_REDIRECT_URI = previousRedirectUri;
   }
 });
+
+
+test("Public sign-in repairs copied localhost callback and app URL without allowing foreign callbacks",()=>{
+ const site="https://vantory-v2.vercel.app";
+ assert.equal(getGoogleRedirectUri("http://localhost:3000/api/auth/google/callback","http://localhost:3000",site),site+"/api/auth/google/callback");
+ assert.equal(getGoogleRedirectUri(undefined,"http://localhost:3000",site),site+"/api/auth/google/callback");
+ for(const bad of ["https://evil.example/api/auth/google/callback","https://user:pass@vantory-v2.vercel.app/api/auth/google/callback","ftp://localhost/api/auth/google/callback"])assert.throws(()=>getGoogleRedirectUri(bad,site,site));
+});
+test("Authentication email links cannot fall back to localhost on a deployed production app",async()=>{
+ const {getAuthAppOrigin}=await import("../lib/auth/app-origin");
+ const keys=["NODE_ENV","NEXT_PUBLIC_APP_URL","VERCEL_ENV","VERCEL_PROJECT_PRODUCTION_URL","VERCEL_URL"];
+ const values=keys.map(k=>process.env[k]);
+ try{
+ process.env.NODE_ENV="production";process.env.NEXT_PUBLIC_APP_URL="http://localhost:3000";process.env.VERCEL_ENV="production";process.env.VERCEL_PROJECT_PRODUCTION_URL="vantory-v2.vercel.app";
+ assert.equal(getAuthAppOrigin(),"https://vantory-v2.vercel.app");
+ assert.equal(getAuthAppOrigin("https://vantory-v2.vercel.app"),"https://vantory-v2.vercel.app");
+ delete process.env.VERCEL_PROJECT_PRODUCTION_URL;delete process.env.VERCEL_URL;
+ assert.throws(()=>getAuthAppOrigin(),/public HTTPS/);
+ process.env.NEXT_PUBLIC_APP_URL="https://vantory.example";assert.equal(getAuthAppOrigin(),"https://vantory.example");
+ process.env.NEXT_PUBLIC_APP_URL="https://user:password@vantory.example";assert.throws(()=>getAuthAppOrigin());
+ }finally{keys.forEach((k,i)=>{if(values[i]===undefined)delete process.env[k];else process.env[k]=values[i];});}
+});
+test("Public Google authorization uses a public callback despite stale development environment values",async()=>{
+ const keys=["GOOGLE_CLIENT_ID","GOOGLE_CLIENT_SECRET","GOOGLE_REDIRECT_URI","NEXT_PUBLIC_APP_URL"];const values=keys.map(k=>process.env[k]);
+ try{process.env.GOOGLE_CLIENT_ID="fixture";process.env.GOOGLE_CLIENT_SECRET="fixture";process.env.GOOGLE_REDIRECT_URI="http://localhost:3000/api/auth/google/callback";process.env.NEXT_PUBLIC_APP_URL="http://localhost:3000";
+ const response=await startGoogleAuth(new NextRequest("https://vantory-v2.vercel.app/api/auth/google?role=CANDIDATE&mode=signup"));
+ const url=new URL(response.headers.get("location")!);assert.equal(url.origin,"https://accounts.google.com");assert.equal(url.searchParams.get("redirect_uri"),"https://vantory-v2.vercel.app/api/auth/google/callback");assert.ok(response.cookies.get("vantory_google_oauth_state"));
+ }finally{keys.forEach((k,i)=>{if(values[i]===undefined)delete process.env[k];else process.env[k]=values[i];});}
+});
+
+test("Server-side authentication origin overrides the legacy public variable",async()=>{
+ const {getAuthAppOrigin}=await import("../lib/auth/app-origin");const old=process.env.AUTH_APP_URL;
+ try{process.env.AUTH_APP_URL="https://vantory-v2.vercel.app";assert.equal(getAuthAppOrigin("https://vantory-v2.vercel.app"),"https://vantory-v2.vercel.app");}finally{if(old===undefined)delete process.env.AUTH_APP_URL;else process.env.AUTH_APP_URL=old;}
+});

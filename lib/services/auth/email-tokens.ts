@@ -1,3 +1,4 @@
+import {getAuthAppOrigin} from "@/lib/auth/app-origin";
 import { db } from "@/lib/db";
 import { AuthError } from "@/lib/auth/errors";
 import { createRawAuthToken, hashAuthToken } from "@/lib/auth/token-utils";
@@ -11,12 +12,7 @@ const EMAIL_VERIFICATION_TTL_MS = 60 * 60 * 1000;
 const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
 
 function getAppUrl(): string {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-  const url = new URL(appUrl);
-  if (url.protocol !== "https:" && url.hostname !== "localhost") {
-    throw new Error("Authentication email links require an HTTPS app URL.");
-  }
-  return url.toString().replace(/\/$/, "");
+  return getAuthAppOrigin();
 }
 
 async function replaceToken(
@@ -48,6 +44,7 @@ export async function sendEmailVerification(user: {
   name: string;
 }): Promise<void> {
   const expiresAt = new Date(Date.now() + EMAIL_VERIFICATION_TTL_MS);
+  const appUrl=getAppUrl();
   const token = await replaceToken(user.id, EMAIL_VERIFICATION, expiresAt);
   await sendAuthEmail({
     to: user.email,
@@ -55,7 +52,7 @@ export async function sendEmailVerification(user: {
     title: "Verify your email address",
     message: `Hello ${user.name}, confirm your email address to activate your Vantory account.`,
     actionLabel: "Verify email",
-    actionUrl: `${getAppUrl()}/verify-email#token=${encodeURIComponent(token)}`,
+    actionUrl: `${appUrl}/verify-email#token=${encodeURIComponent(token)}`,
     expiresIn: "1 hour",
   });
 }
@@ -115,6 +112,7 @@ export async function requestPasswordReset(email: string): Promise<void> {
   if (!user?.emailVerifiedAt) return;
 
   const expiresAt = new Date(Date.now() + PASSWORD_RESET_TTL_MS);
+  const appUrl=getAppUrl();
   const token = await replaceToken(user.id, PASSWORD_RESET, expiresAt);
   await sendAuthEmail({
     to: user.email,
@@ -122,7 +120,7 @@ export async function requestPasswordReset(email: string): Promise<void> {
     title: "Reset your password",
     message: `Hello ${user.name}, use this link to choose a new Vantory password.`,
     actionLabel: "Reset password",
-    actionUrl: `${getAppUrl()}/reset-password#token=${encodeURIComponent(token)}`,
+    actionUrl: `${appUrl}/reset-password#token=${encodeURIComponent(token)}`,
     expiresIn: "30 minutes",
   });
 }

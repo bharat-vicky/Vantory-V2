@@ -1,3 +1,4 @@
+import {authOrigin,isLocalAuthOrigin} from "./app-origin";
 import {
   hasPortalAccess,
   isPublicRegistrationRole,
@@ -71,18 +72,20 @@ export function getGoogleRedirectUri(
   requestOrigin: string,
 ): string {
   const callbackPath = "/api/auth/google/callback";
-  const redirectUri = configuredRedirectUri?.trim()
-    ? new URL(configuredRedirectUri.trim())
-    : new URL(callbackPath, appUrl || requestOrigin);
-
-  if (
-    redirectUri.pathname !== callbackPath ||
-    redirectUri.search ||
-    redirectUri.hash ||
-    (redirectUri.protocol !== "https:" && redirectUri.hostname !== "localhost")
-  ) {
-    throw new Error("Google redirect URI must be an HTTPS callback URL.");
+  const request=authOrigin(requestOrigin);
+  let origin=appUrl?.trim()?authOrigin(appUrl.trim()):request;
+  if(isLocalAuthOrigin(origin) && !isLocalAuthOrigin(request))origin=request;
+  let redirectUri=new URL(callbackPath,origin);
+  if(configuredRedirectUri?.trim()) {
+    const configured=new URL(configuredRedirectUri.trim());
+    if(configured.pathname!==callbackPath || configured.search || configured.hash || configured.username || configured.password || !["http:","https:"].includes(configured.protocol) || (configured.protocol!=="https:" && !isLocalAuthOrigin(configured.origin)))throw new Error("Google redirect URI must be an HTTPS callback URL.");
+    if(isLocalAuthOrigin(configured.origin) && !isLocalAuthOrigin(origin)) {
+      // A development callback copied into Production must never send users to their own laptop.
+      redirectUri=new URL(callbackPath,origin);
+    } else {
+      if(!isLocalAuthOrigin(origin) && configured.origin!==origin)throw new Error("Google callback and application origin must match.");
+      redirectUri=configured;
+    }
   }
-
   return redirectUri.toString();
 }
