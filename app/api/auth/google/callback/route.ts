@@ -1,3 +1,4 @@
+import {managedAccess} from "@/lib/auth/managed";
 import {getAuthAppOrigin} from "@/lib/auth/app-origin";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
@@ -54,6 +55,7 @@ function authFailure(
 }
 
 export async function GET(request: NextRequest) {
+  if(managedAccess())return NextResponse.json({success:false,error:"Google access is disabled. Use your administrator-issued user ID."},{status:403});
   const cookieStore = await cookies();
   const expectedState = cookieStore.get(GOOGLE_STATE_COOKIE)?.value;
   const contextCookie = cookieStore.get(GOOGLE_AUTH_CONTEXT_COOKIE)?.value;

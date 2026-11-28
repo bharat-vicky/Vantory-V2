@@ -1,4 +1,5 @@
 "use client";
+import {creditFetch} from "@/lib/credits/client";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import type {LearningJourney} from "@/lib/interview/learning-types";
@@ -8,17 +9,17 @@ export function InterviewLearningPlan({sessionId,initial,onPracticeTopic}:{sessi
  const [busy,setBusy]=useState(false),[answer,setAnswer]=useState(""),[selected,setSelected]=useState("");
  const key=useRef(""),submitting=useRef(false);
  const load=useCallback(async()=>{
-  const r=await fetch(`/api/interview/${sessionId}/learning-plan`,{cache:"no-store"});const j=await r.json();if(!r.ok)throw new Error(j.error || "Could not load your practice plan.");setJourney(j.journey);
+  const r=await creditFetch(`/api/interview/${sessionId}/learning-plan`,{cache:"no-store"});const j=await r.json();if(!r.ok)throw new Error(j.error || "Could not load your practice plan.");setJourney(j.journey);
  },[sessionId]);
  useEffect(()=>{if(initial)setJourney(initial);else load().catch(e=>setError(e.message));},[initial,load]);
  async function choose(accept:boolean){
   if(submitting.current)return;submitting.current=true;setBusy(true);setError("");setNotice("");
-  try{const r=await fetch(`/api/interview/${sessionId}/learning-plan`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accept})});const j=await r.json();if(!r.ok)throw new Error(j.error);setJourney(j.journey);setNotice(accept?"Your practice tasks are ready. Earlier scores and completed work are preserved.":"Automatic follow-through is off for this report. Existing tasks and results are retained.");}
+  try{const r=await creditFetch(`/api/interview/${sessionId}/learning-plan`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accept})});const j=await r.json();if(!r.ok)throw new Error(j.error);setJourney(j.journey);setNotice(accept?"Your practice tasks are ready. Earlier scores and completed work are preserved.":"Automatic follow-through is off for this report. Existing tasks and results are retained.");}
   catch(e){setError(e instanceof Error?e.message:"Your choice could not be saved. Try again.");}finally{submitting.current=false;setBusy(false);}
  }
  async function reassess(){
   if(submitting.current)return;submitting.current=true;setBusy(true);setError("");setNotice("");
-  try{if(!key.current)key.current=crypto.randomUUID();const r=await fetch(`/api/interview/${sessionId}/reassessment`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({topicId:selected,answer,requestKey:key.current})});const j=await r.json();if(!r.ok)throw new Error(j.error);setJourney(value=>value?{...value,items:value.items.map(i=>i.topicId===selected?{...i,result:j.result}:i)}:value);key.current="";setAnswer("");setNotice("Reassessment saved. Your original interview report has not changed.");}
+  try{if(!key.current)key.current=crypto.randomUUID();const r=await creditFetch(`/api/interview/${sessionId}/reassessment`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({topicId:selected,answer,requestKey:key.current})});const j=await r.json();if(!r.ok)throw new Error(j.error);setJourney(value=>value?{...value,items:value.items.map(i=>i.topicId===selected?{...i,result:j.result}:i)}:value);key.current="";setAnswer("");setNotice("Reassessment saved. Your original interview report has not changed.");}
   catch(e){setError(e instanceof Error?e.message:"Could not reassess. Your answer is preserved; retry.");}finally{submitting.current=false;setBusy(false);}
  }
  const current=journey?.items.find(i=>i.topicId===selected);
@@ -31,7 +32,7 @@ export function InterviewLearningPlan({sessionId,initial,onPracticeTopic}:{sessi
   {journey && !journey.items.length && <p className="text-sm">No focused tasks were identified in this report. You can still explore preparation topics.</p>}
   {journey && journey.items.length>0 && journey.decision!=="accepted" && <div className="space-y-3">
    <p className="font-medium">Would you like Vantory to create a practice plan from this interview?</p>
-   <p className="text-sm">Choosing Yes adds {journey.items.length} suggested topic{journey.items.length===1?"":"s"} to your preparation. After a new knowledge check scores at least 80%, a reassessment becomes available. You choose when to submit it; AI evaluation uses the shared free quota. This choice applies to this report only.</p>
+   <p className="text-sm">Choosing Yes adds {journey.items.length} suggested topic{journey.items.length===1?"":"s"} to your preparation. After a new knowledge check scores at least 80%, a reassessment becomes available. You choose when to submit it; AI evaluation uses the shared AI quota and may require platform credits. This choice applies to this report only.</p>
    <ul className="list-disc pl-5 text-sm">{journey.items.map(i=><li key={i.topicId}>{i.title}</li>)}</ul>
    {journey.decision==="declined" && <p className="text-sm">You chose Not now. Nothing will be created automatically unless you choose Yes.</p>}
    <div className="flex flex-wrap gap-3"><button disabled={busy} onClick={()=>choose(true)} className="bg-neutral-950 text-white rounded-lg px-4 py-2 disabled:opacity-50">Yes, create my practice plan</button>{journey.decision!=="declined" && <button disabled={busy} onClick={()=>choose(false)} className="border rounded-lg px-4 py-2 disabled:opacity-50">Not now</button>}</div>
@@ -57,7 +58,7 @@ export function InterviewLearningPlan({sessionId,initial,onPracticeTopic}:{sessi
 
 export function InterviewLearningHub({compact=false,refreshKey="",onPracticeTopic}:{compact?:boolean;refreshKey?:string;onPracticeTopic?:(topicId:string)=>void}) {
  const [journeys,setJourneys]=useState<LearningJourney[]>([]),[error,setError]=useState(""),[loaded,setLoaded]=useState(false);
- const load=useCallback(async()=>{const r=await fetch("/api/candidate/interview-learning",{cache:"no-store"});const j=await r.json();if(!r.ok)throw new Error(j.error || "Could not load interview practice.");setJourneys(j.journeys);setLoaded(true);setError("");},[]);
+ const load=useCallback(async()=>{const r=await creditFetch("/api/candidate/interview-learning",{cache:"no-store"});const j=await r.json();if(!r.ok)throw new Error(j.error || "Could not load interview practice.");setJourneys(j.journeys);setLoaded(true);setError("");},[]);
  useEffect(()=>{load().catch(e=>setError(e.message));},[load,refreshKey]);
  if(error)return <section className="border rounded-xl p-4 text-sm"><p role="alert">{error}</p><button className="underline" onClick={()=>load().catch(e=>setError(e.message))}>Retry interview practice</button></section>;
  if(!loaded || !journeys.length)return null;

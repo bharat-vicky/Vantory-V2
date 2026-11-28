@@ -1,10 +1,12 @@
+import {interviewService} from "@/lib/credits/catalog";
+import {meteredRoute} from "@/lib/credits/meter";
 import { jobPreparationDescription } from "@/lib/jobs/context";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { NextResponse } from "next/server";
 import { requireCandidate } from "@/lib/auth/authorization";
 import { db } from "@/lib/db";
 import { ApiError, apiError, objectId } from "@/lib/api-error";
-export async function POST(request:Request) {try {
+async function unmeteredPOST(request:Request) {try {
  const user=await requireCandidate(); const b=await request.json();
  const str=(v:unknown,max:number)=>typeof v==="string" ? v.trim().slice(0,max):"";
  const title=str(b.targetJobTitle,150), jd=str(b.jobDescription,30000);
@@ -66,3 +68,5 @@ export async function GET() {
     );
   }
 }
+
+export const POST=meteredRoute(unmeteredPOST,async (r)=>interviewService((await r.json()).durationMinutes));

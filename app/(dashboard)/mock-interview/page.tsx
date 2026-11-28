@@ -1,4 +1,5 @@
 "use client";
+import {creditFetch} from "@/lib/credits/client";
 
 import React, { useState, useEffect, useCallback } from "react";
 import { InterviewSetupWizard } from "@/components/interview/InterviewSetupWizard";
@@ -35,7 +36,7 @@ export default function MockInterviewPage() {
 
   const loadHistory = useCallback(async () => {
     try {
-      const res = await fetch("/api/interview");
+      const res = await creditFetch("/api/interview");
       if (res.ok) {
         const json = await res.json();
         if (json.success) {
@@ -58,7 +59,7 @@ export default function MockInterviewPage() {
     setIsSubmitting(true);
     try {
       // 1. Create Interview Session
-      const createRes = await fetch("/api/interview", {
+      const createRes = await creditFetch("/api/interview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(config),
@@ -74,7 +75,7 @@ export default function MockInterviewPage() {
       try{localStorage.setItem("vantory-interview-session",newSessionId);}catch{}
 
       // 2. Start Session & Fetch Opening Question
-      const startRes = await fetch(`/api/interview/${newSessionId}/start`, {
+      const startRes = await creditFetch(`/api/interview/${newSessionId}/start`, {
         method: "POST",
       });
 
@@ -97,7 +98,7 @@ export default function MockInterviewPage() {
 
   // Handle Candidate Answer Submission
   const handleAnswerSubmit = async (questionId: string, answerText: string, audioDuration?: number) => {
-    const res = await fetch(`/api/interview/${sessionId}/answer`, {
+    const res = await creditFetch(`/api/interview/${sessionId}/answer`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -122,7 +123,7 @@ export default function MockInterviewPage() {
   // Handle Interview Finalization & Report Fetch
   const handleEndInterview = async (targetId = sessionId) => {
     try {
-      const endRes = await fetch(`/api/interview/${targetId}/end`, {
+      const endRes = await creditFetch(`/api/interview/${targetId}/end`, {
         method: "POST",
       });
 
@@ -134,10 +135,10 @@ export default function MockInterviewPage() {
   const handleSelectHistorySession = async (id:string) => {
     setSessionId(id);setError("");
     try {
-      const res=await fetch(`/api/interview/${id}`);const j=await res.json();if(!res.ok) throw new Error(j.error);
+      const res=await creditFetch(`/api/interview/${id}`);const j=await res.json();if(!res.ok) throw new Error(j.error);
       setAnsweredQuestions(j.answeredQuestions || []);
-      if(j.status==="CREATED") {const sr=await fetch(`/api/interview/${id}/start`,{method:"POST"});const sj=await sr.json();if(!sr.ok) throw new Error(sj.error);setInitialQuestion(sj.currentQuestion);setStartedAt(sj.startedAt);setDurationMinutes(sj.durationMinutes);setViewMode("ROOM");}
-      else if(j.status==="COMPLETED") {const rr=await fetch(`/api/interview/${id}/report`);const rj=await rr.json();if(!rr.ok) throw new Error(rj.error);setFinalReport(rj.report);setViewMode("REPORT");}
+      if(j.status==="CREATED") {const sr=await creditFetch(`/api/interview/${id}/start`,{method:"POST"});const sj=await sr.json();if(!sr.ok) throw new Error(sj.error);setInitialQuestion(sj.currentQuestion);setStartedAt(sj.startedAt);setDurationMinutes(sj.durationMinutes);setViewMode("ROOM");}
+      else if(j.status==="COMPLETED") {const rr=await creditFetch(`/api/interview/${id}/report`);const rj=await rr.json();if(!rr.ok) throw new Error(rj.error);setFinalReport(rj.report);setViewMode("REPORT");}
       else if(j.currentQuestion) {setInitialQuestion(j.currentQuestion);setStartedAt(j.startedAt);setDurationMinutes(j.durationMinutes);setViewMode("ROOM");}
       else {setViewMode("ROOM");await handleEndInterview(id);}
     } catch(e) {setError(e instanceof Error ? e.message : "Could not recover session.");}

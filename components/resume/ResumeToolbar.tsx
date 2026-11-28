@@ -1,4 +1,5 @@
 "use client";
+import {creditFetch} from "@/lib/credits/client";
 
 import React, { useState } from "react";
 import {
@@ -100,7 +101,7 @@ export function ResumeToolbar({
 
     try {
       await onBeforeAnalyze();
-      const res = await fetch("/api/ats/analyze", {
+      const res = await creditFetch("/api/ats/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

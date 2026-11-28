@@ -1,4 +1,5 @@
 "use client";
+import {creditFetch} from "@/lib/credits/client";
 
 import { jobPreparationDescription } from "@/lib/jobs/context";
 
@@ -76,7 +77,7 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
       setIsLoading(true);
       setError("");
       try {
-        const res = await fetch(`/api/jobs/${jobId}`);
+        const res = await creditFetch(`/api/jobs/${jobId}`);
         if (res.ok) {
           const json = await res.json();
           if (json.success && json.job) {
@@ -100,7 +101,7 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
   const handleToggleSave = async () => {
     if (!job) return;
     try {
-      const res = await fetch(`/api/jobs/${job.id}/save`, { method: job.isSaved ? "DELETE":"POST" });
+      const res = await creditFetch(`/api/jobs/${job.id}/save`, { method: job.isSaved ? "DELETE":"POST" });
       if (res.ok) {
         const json = await res.json();
         if (json.success) {
@@ -119,7 +120,7 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
     setAtsError("");
 
     try {
-      const res = await fetch("/api/ats/analyze", {
+      const res = await creditFetch("/api/ats/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

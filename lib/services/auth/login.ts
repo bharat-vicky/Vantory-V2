@@ -1,3 +1,4 @@
+import {managedAccess,normalizeLoginId} from "@/lib/auth/managed";
 import { db } from "@/lib/db";
 import { verifyPassword } from "@/lib/auth/password";
 import { setSessionCookie } from "@/lib/auth/session";
@@ -25,9 +26,9 @@ export async function loginUser(input: LoginInput) {
   const normalizedEmail = normalizeEmail(input.email!);
 
   // 2. Find user by email
-  const user = await db.user.findUnique({
-    where: { email: normalizedEmail },
-  });
+  const credential=managedAccess()?await db.managedCredential.findUnique({where:{loginId:normalizeLoginId(input.email)}}):null;
+  const user = managedAccess()? (credential?await db.user.findUnique({where:{id:credential.userId}}):null):await db.user.findUnique({where:{email:normalizedEmail}});
+  if(managedAccess() && (user?.role==="SUPER_ADMIN" || user?.id===process.env.OWNER_USER_ID))throw new AuthError("Use the owner sign-in with your authenticator.","OWNER_MFA_REQUIRED",403);
 
   const GENERIC_ERROR = "Invalid email or password.";
 
@@ -44,7 +45,7 @@ export async function loginUser(input: LoginInput) {
     throw new AuthError(GENERIC_ERROR, "INVALID_CREDENTIALS", 401);
   }
 
-  if (!user.emailVerifiedAt) {
+  if (!managedAccess() && !user.emailVerifiedAt) {
     await sendEmailVerification(user);
     throw new AuthError(
       "Verify your email before signing in. We sent you a new verification link.",

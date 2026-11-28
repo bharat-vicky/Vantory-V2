@@ -1,4 +1,5 @@
 "use client";
+import {useManagedAccess} from "./useManagedAccess";
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
@@ -30,6 +31,7 @@ export function LoginForm({
   onSwitchToSignup,
   onSuccess,
 }: LoginFormProps) {
+  const managed=useManagedAccess();
   const router = useRouter();
   const [selectedRole, setSelectedRole] =
     useState<UserEcosystemRole>(initialRole);
@@ -146,12 +148,12 @@ export function LoginForm({
 
       <Input
         label="Email Address / User ID"
-        type="email"
+        type="text"
         placeholder="name@example.com"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         required
-        autoComplete="email"
+        autoComplete="username"
       />
 
       <PasswordField
@@ -185,7 +187,7 @@ export function LoginForm({
 
       <GoogleAuthButton role={selectedRole} />
 
-      {onSwitchToSignup && (
+      {!managed && onSwitchToSignup && (
         <p className="text-center text-xs text-neutral-500 pt-2">
           Don&apos;t have an account?{" "}
           <button

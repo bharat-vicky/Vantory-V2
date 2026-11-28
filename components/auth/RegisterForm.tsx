@@ -1,4 +1,5 @@
 "use client";
+import {useManagedAccess} from "./useManagedAccess";
 
 import React, { useState } from "react";
 import {
@@ -135,6 +136,8 @@ export function RegisterForm({
     }
   };
 
+  const managed=useManagedAccess();
+  if(managed)return <p className="p-6">Accounts are issued by your administrator. Contact them for your user ID and initial password.</p>;
   return (
     <div className="space-y-4">
       {/* Role Selection Tabs */}

@@ -1,3 +1,4 @@
+import {managedAccess} from "@/lib/auth/managed";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { randomUUID } from "node:crypto";
 import { InterviewSession, MockInterviewQuestion } from "@prisma/client";
@@ -29,6 +30,7 @@ export async function resumeSession(userId:string,id:string) {
 }
 export async function startSession(userId:string,id:string) {
   const s = await ownedSession(userId,id);
+  if(managedAccess() && !s.creditBookingId)throw new ApiError("This interview needs a new credit booking. Contact your administrator about older sessions.",409);
   if (s.status !== "CREATED") return {success:true,...await resumeSession(userId,id)};
   const initial = JSON.parse(s.sessionStateJson);
   let resumeContent = initial.resumeContent || initial.uploadedResumeText;
@@ -57,6 +59,7 @@ export async function answerSession(userId:string,id:string,body:Record<string,u
     if (q.candidateAnswerText!==answer) throw new ApiError("This question was already answered. Resume the current question.",409);
     return JSON.parse(q.responseJson);
   }
+  if(managedAccess() && !s.creditBookingId)throw new ApiError("This interview has no credit booking.",409);
   if (s.status!=="ACTIVE" || q.questionIndex!==s.currentQuestionIndex) throw new ApiError("This question is not active.",409);
   const limit = checkRateLimit(`interview-answer:${userId}`, 40, 15 * 60 * 1000);
   if (!limit.allowed) throw new ApiError("Assessment limit reached. Try again later.",429);

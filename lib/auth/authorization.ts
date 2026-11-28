@@ -48,10 +48,18 @@ export const getCurrentUser = cache(async (): Promise<SafeUser | null> => {
   if (
     !user ||
     user.isActive === false ||
-    !user.emailVerifiedAt ||
+    (!user.emailVerifiedAt && process.env.MANAGED_ACCESS_ENABLED!=="true") ||
     user.role !== session.role
   ) {
     return null;
+  }
+  if(process.env.MANAGED_ACCESS_ENABLED==="true") {
+    const credential=await db.managedCredential.findUnique({where:{userId:user.id}});
+    if(!credential)return null;
+    if(user.role==="SUPER_ADMIN" || user.id===process.env.OWNER_USER_ID) {
+      const stored=await db.authSession.findUnique({where:{sessionId:session.sessionId}});
+      if(user.id!==process.env.OWNER_USER_ID || !stored?.ownerMfaAt)return null;
+    }
   }
   const {
     isActive: _isActive,
@@ -77,6 +85,7 @@ export async function requireUser(): Promise<SafeUser> {
  */
 export async function requireCandidate(): Promise<SafeUser> {
   const user = await requireUser();
+  if(process.env.MANAGED_ACCESS_ENABLED==="true" && (user.role==="SUPER_ADMIN" || user.id===process.env.OWNER_USER_ID))throw new Error("Forbidden. Use the owner panel.");
   if (!["CANDIDATE", "INSTITUTE_STUDENT"].includes(user.role)) {
     throw new Error("Forbidden. Candidate access required.");
   }
@@ -88,6 +97,7 @@ export async function requireCandidate(): Promise<SafeUser> {
  */
 export async function requireInstituteAdmin(): Promise<SafeUser> {
   const user = await requireUser();
+  if(process.env.MANAGED_ACCESS_ENABLED==="true" && (user.role==="SUPER_ADMIN" || user.id===process.env.OWNER_USER_ID))throw new Error("Forbidden. Use the owner panel.");
   if (user.role !== "INSTITUTE_ADMIN" && user.role !== "SUPER_ADMIN") {
     throw new Error("Forbidden. Institute Administrator access required.");
   }

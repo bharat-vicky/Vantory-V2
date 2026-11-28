@@ -1,3 +1,4 @@
+import {managedAccess} from "@/lib/auth/managed";
 import { ApiError, objectId } from "@/lib/api-error";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { ownedSession } from "./session-service";
@@ -11,6 +12,7 @@ export async function questionAudio(userId:string, sessionId:string, questionId:
   // Never accept arbitrary text or a provider URL from the browser.
   if (!objectId(questionId) || !INTERVIEW_VOICES.includes(voice as typeof INTERVIEW_VOICES[number])) throw new ApiError("Select an interview question and voice.");
   const session = await ownedSession(userId,sessionId);
+  if(managedAccess() && !session.creditBookingId)throw new ApiError("This interview has no credit booking.",409);
   const question = session.questions.find(q=>q.id===questionId);
   if (!question) throw new ApiError("Question not found.",404);
   if (session.status!=="ACTIVE") throw new ApiError("Resume an active interview to play audio.",409);

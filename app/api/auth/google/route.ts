@@ -1,3 +1,4 @@
+import {managedAccess} from "@/lib/auth/managed";
 import {getAuthAppOrigin} from "@/lib/auth/app-origin";
 import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
@@ -35,6 +36,7 @@ function authRedirect(
 }
 
 export async function GET(request: NextRequest) {
+  if(managedAccess())return NextResponse.json({success:false,error:"Google access is disabled. Use your administrator-issued user ID."},{status:403});
   const role = request.nextUrl.searchParams.get("role") || "CANDIDATE";
   const mode = request.nextUrl.searchParams.get("mode") || "login";
   const organizationName =

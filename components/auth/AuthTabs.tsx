@@ -1,4 +1,5 @@
 "use client";
+import {useManagedAccess} from "./useManagedAccess";
 
 import React from "react";
 import { cn } from "@/lib/utils";
@@ -12,6 +13,8 @@ export interface AuthTabsProps {
 }
 
 export function AuthTabs({ mode, onChange, className }: AuthTabsProps) {
+  const managed=useManagedAccess();
+  if(managed)return <p className="text-sm text-neutral-600">Use the user ID and password issued by your administrator.</p>;
   return (
     <div
       className={cn(

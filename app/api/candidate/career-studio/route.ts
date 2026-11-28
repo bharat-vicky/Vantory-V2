@@ -1,3 +1,4 @@
+import {meteredRoute} from "@/lib/credits/meter";
 export const maxDuration = 60;
 import { NextResponse } from "next/server";
 import { requireCandidate } from "@/lib/auth/authorization";
@@ -17,7 +18,7 @@ export async function GET(request:Request){try{
   return NextResponse.json({success:true,userId:u.id,resumes:resumes.map(r=>({id:r.id,title:r.title,updatedAt:r.updatedAt})),selectedResume:resume?{id:resume.id,updatedAt:resume.updatedAt}:null,examples:data?candidateExamples(data):[],roles:data?roleEvidence(data,attempts):[],documents:documents.map(d=>({...d,content:JSON.parse(d.contentJson),stale:!resumes.some(r=>r.id===d.resumeId && r.updatedAt.getTime()===d.resumeRevision?.getTime())})),aiAvailable:Boolean(process.env.GEMINI_API_KEY)});
 }catch(e){return apiError(e);}}
 
-export async function POST(request:Request){try{
+async function unmeteredPOST(request:Request){try{
   const u=await requireCandidate();const raw=await request.text();if(raw.length>40000)throw new ApiError("Document request is too large.",413);
   let b;try{b=JSON.parse(raw);}catch{throw new ApiError("Invalid document request.");}
   if(!objectId(b?.resumeId))throw new ApiError("Choose a saved resume.");
@@ -48,3 +49,5 @@ export async function POST(request:Request){try{
   }else document=await db.careerDocument.create({data:{userId:u.id,...fields}});
   return NextResponse.json({success:true,document,checks:careerDocumentChecks(data,draft)});
 }catch(e){return apiError(e);}}
+
+export const POST=meteredRoute(unmeteredPOST,async (r)=>(await r.json()).action==="review"?"careerReview":null);

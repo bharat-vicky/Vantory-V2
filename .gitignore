@@ -37,6 +37,9 @@ prisma/*.db-journal
 *.sqlite3-*
 *.dump
 *.bak
+*.archive.gz
+*.bson
+backups/
 
 # Temporary & Scratch Files
 scratch/
@@ -72,3 +75,10 @@ CLAUDE.md
 /IMPLEMENTATION.md
 /CANDIDATE_UPGRADES.md
 /VMOCK_RESEARCH.md
+
+# Private owner enrollment material
+.env.owner
+
+# Python deployment helper caches
+__pycache__/
+*.py[cod]

@@ -1,9 +1,11 @@
+import {managedAccess} from "@/lib/auth/managed";
 import { NextResponse } from "next/server";
 import { normalizeEmail } from "@/lib/validation/auth";
 import { requestPasswordReset } from "@/lib/services/auth/email-tokens";
 import { authRequestLimit } from "@/lib/auth/request-rate-limit";
 
 export async function POST(request: Request) {
+  if(managedAccess())return NextResponse.json({success:false,error:"Contact your administrator for account access or password resets."},{status:403});
   try {
     const body: unknown = await request.json();
     const value =

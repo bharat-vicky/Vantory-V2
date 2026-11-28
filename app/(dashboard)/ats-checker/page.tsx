@@ -1,4 +1,5 @@
 "use client";
+import {creditFetch} from "@/lib/credits/client";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
@@ -116,7 +117,7 @@ export default function AtsCheckerPage() {
   const loadScanDetails = useCallback(async (scanId: string) => {
     setError("");
     try {
-      const res = await fetch(`/api/ats/scans/${scanId}`);
+      const res = await creditFetch(`/api/ats/scans/${scanId}`);
       const json = await res.json();
       if (!res.ok || !json.success || !json.scan?.snapshot) {
         throw new Error(json.error || "Could not load that ATS scan.");
@@ -143,8 +144,8 @@ export default function AtsCheckerPage() {
         const requestedResume=search.get("resumeId");
         const requestedScan=search.get("scanId");
         const [resumesRes, scansRes] = await Promise.all([
-          fetch("/api/resumes"),
-          fetch("/api/ats/scans"),
+          creditFetch("/api/resumes"),
+          creditFetch("/api/ats/scans"),
         ]);
 
         if (isMounted && resumesRes.ok) {
@@ -183,7 +184,7 @@ export default function AtsCheckerPage() {
       e.stopPropagation();
       setError("");
       try {
-        const res = await fetch(`/api/ats/scans/${scanId}`, {
+        const res = await creditFetch(`/api/ats/scans/${scanId}`, {
           method: "DELETE",
         });
         if (res.ok) {
@@ -246,7 +247,7 @@ export default function AtsCheckerPage() {
 
     try {
       setPipelineStage("Analysing resume evidence and job requirements?");
-      const res = await fetch("/api/ats/analyze", {
+      const res = await creditFetch("/api/ats/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -269,7 +270,7 @@ export default function AtsCheckerPage() {
       setReportInputs(reportInputKey({resumeId:selectedResumeId,uploadedResumeText:uploadedFileText,targetJobTitle:jobTitle,companyName,jobDescription}));
       setReportSource(uploadedFileName || resumes.find(r=>r.id===selectedResumeId)?.title || "Saved resume");
 
-      fetch("/api/ats/scans")
+      creditFetch("/api/ats/scans")
         .then((r) => r.json())
         .then((hJson) => {
           if (hJson.success && Array.isArray(hJson.scans)) {

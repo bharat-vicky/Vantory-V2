@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Vantory MongoDB backup
+
+[Timer]
+OnCalendar=*-*-* 02:15:00 UTC
+RandomizedDelaySec=180
+Persistent=true
+
+[Install]
+WantedBy=timers.target

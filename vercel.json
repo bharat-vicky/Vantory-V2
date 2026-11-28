@@ -1,0 +1,9 @@
+{
+  "redirects": [
+    {
+      "source": "/:path*",
+      "destination": "https://vantory.34.204.111.123.sslip.io/:path*",
+      "permanent": false
+    }
+  ]
+}

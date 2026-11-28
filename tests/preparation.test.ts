@@ -10,6 +10,13 @@ test("Execution availability rejects malformed URLs, insecure endpoints and inva
  assert.equal(executionConfiguration({JUDGE0_URL:"https://runner.example",JUDGE0_TOKEN:"fixture",JUDGE0_SQL_LANGUAGE_ID:"NaN"}).available,false);
  assert.equal(executionConfiguration({JUDGE0_URL:"https://runner.example",JUDGE0_TOKEN:"fixture"}).available,true);
 });
+
+test("Single-host HTTP requires explicit opt-in and only accepts the unpublished Judge0 service",()=>{
+ const env={JUDGE0_TOKEN:"fixture",JUDGE0_ALLOW_INTERNAL_HTTP:"true"};
+ assert.equal(executionConfiguration({...env,JUDGE0_URL:"http://judge0-server:2358"}).available,true);
+ assert.equal(executionConfiguration({JUDGE0_TOKEN:"fixture",JUDGE0_URL:"http://judge0-server:2358"}).available,false);
+ for(const url of ["http://169.254.169.254:2358","http://localhost:2358","http://judge0-server.evil.example:2358","http://judge0-server:80","http://judge0-server:2358/other","http://user:password@judge0-server:2358","http://judge0-server:2358?token=x","http://judge0-server:2358#x"]){assert.equal(executionConfiguration({...env,JUDGE0_URL:url}).available,false);}
+});
 import {calendarEvent} from "../lib/candidate/calendar";
 import {validateCareer,profileCompletion,defaultCareer} from "../lib/candidate/profile";
 import {preservesResumeFacts} from "../lib/ai/factual-rewrite";

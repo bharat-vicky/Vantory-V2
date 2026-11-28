@@ -1,4 +1,5 @@
 "use client";
+import {creditFetch} from "@/lib/credits/client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
@@ -172,7 +173,7 @@ export function TextAiSelectionMenu({
     const instruction = promptText || customPrompt;
 
     try {
-      const res = await fetch("/api/ai/enhance", {
+      const res = await creditFetch("/api/ai/enhance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

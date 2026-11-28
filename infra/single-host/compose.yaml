@@ -1,0 +1,215 @@
+name: vantory-single-host
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  proxy:
+    image: caddy:2
+    profiles: [public]
+    restart: unless-stopped
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN in the private compose.env}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [web]
+    depends_on:
+      app: {condition: service_healthy}
+    mem_limit: 128m
+    cpus: 0.25
+    pids_limit: 128
+    logging: *logging
+
+  app:
+    image: vantory-app:${RELEASE_TAG:-local}
+    build:
+      context: ../..
+      dockerfile: infra/single-host/Dockerfile
+      target: runtime
+      args:
+        NEXT_PUBLIC_APP_URL: https://${APP_DOMAIN}
+    restart: unless-stopped
+    env_file:
+      - {path: "${CONFIG_DIR:-/etc/vantory-single-host}/app.env", format: raw}
+      - {path: "${CONFIG_DIR:-/etc/vantory-single-host}/owner.env", format: raw}
+    environment:
+      MANAGED_ACCESS_ENABLED: ${MANAGED_ACCESS_ENABLED:-false}
+    networks: [web, database, execution-api]
+    depends_on:
+      mongo-init: {condition: service_completed_successfully}
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 45s
+      retries: 3
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:size=128m,uid=1001,gid=1001
+      - /app/.next/cache:size=64m,uid=1001,gid=1001
+    mem_limit: 2g
+    cpus: 1.5
+    cpu_shares: 2048
+    pids_limit: 256
+    stop_grace_period: 45s
+    logging: *logging
+
+  mongo:
+    image: mongo:8.0
+    command: [mongod, --replSet, rs0, --bind_ip_all, --keyFile, /run/mongo-keyfile, --wiredTigerCacheSizeGB, "0.5"]
+    restart: unless-stopped
+    env_file:
+      - {path: "${CONFIG_DIR:-/etc/vantory-single-host}/mongo-admin.env", format: raw}
+    volumes:
+      - mongo-data:/data/db
+      - ${CONFIG_DIR:-/etc/vantory-single-host}/mongo-keyfile:/run/mongo-keyfile:ro
+    networks: [database]
+    healthcheck:
+      test: [CMD, mongosh, --quiet, --eval, "if(!db.getSiblingDB('admin').auth(process.env.MONGO_INITDB_ROOT_USERNAME,process.env.MONGO_INITDB_ROOT_PASSWORD))quit(1);quit(db.adminCommand({ping:1}).ok?0:1)"]
+      interval: 30s
+      timeout: 20s
+      start_period: 45s
+      retries: 12
+    mem_limit: 1536m
+    cpus: 1
+    cpu_shares: 2048
+    pids_limit: 256
+    stop_grace_period: 60s
+    logging: *logging
+
+  mongo-init:
+    image: mongo:8.0
+    restart: "no"
+    entrypoint: [mongosh, --host, mongo, --quiet, /scripts/init-mongo.js]
+    env_file:
+      - {path: "${CONFIG_DIR:-/etc/vantory-single-host}/mongo-init.env", format: raw}
+    volumes: ["./init-mongo.js:/scripts/init-mongo.js:ro"]
+    networks: [database]
+    depends_on:
+      mongo: {condition: service_healthy}
+    mem_limit: 256m
+    logging: *logging
+
+  operations:
+    image: vantory-operations:${RELEASE_TAG:-local}
+    profiles: [tools]
+    build:
+      context: ../..
+      dockerfile: infra/single-host/Dockerfile
+      target: operations
+    env_file:
+      - {path: "${CONFIG_DIR:-/etc/vantory-single-host}/app.env", format: raw}
+      - {path: "${CONFIG_DIR:-/etc/vantory-single-host}/owner.env", format: raw}
+    environment:
+      OWNER_ENROLLMENT_OUTPUT: /owner/.env.owner
+    volumes:
+      - ${CONFIG_DIR:-/etc/vantory-single-host}/owner:/owner
+    networks: [database]
+    depends_on:
+      mongo-init: {condition: service_completed_successfully}
+    mem_limit: 1536m
+    cpus: 1
+    logging: *logging
+
+  backup:
+    image: mongo:8.0
+    profiles: [tools]
+    entrypoint: [bash, /scripts/backup.sh]
+    env_file:
+      - {path: "${CONFIG_DIR:-/etc/vantory-single-host}/backup.env", format: raw}
+    volumes:
+      - ./backup.sh:/scripts/backup.sh:ro
+      - ${BACKUP_DIR:-/var/backups/vantory}:/backups
+    networks: [database]
+    mem_limit: 384m
+    cpus: 0.25
+    logging: *logging
+
+  judge0-server:
+    image: judge0/judge0:1.13.1
+    entrypoint: [bash, /vantory-entrypoint.sh]
+    command: ["./scripts/server"]
+    # Required by the upstream image. The user accepted the shared-host risk.
+    privileged: true
+    restart: unless-stopped
+    volumes:
+      - ${CONFIG_DIR:-/etc/vantory-single-host}/judge0.conf:/judge0.conf:ro
+      - ./judge0-entrypoint.sh:/vantory-entrypoint.sh:ro
+    networks: [execution-api, judge-internal]
+    depends_on:
+      judge-db: {condition: service_healthy}
+      judge-redis: {condition: service_healthy}
+    mem_limit: 512m
+    cpus: 0.5
+    cpu_shares: 512
+    pids_limit: 256
+    logging: *logging
+
+  judge0-worker:
+    image: judge0/judge0:1.13.1
+    entrypoint: [bash, /vantory-entrypoint.sh]
+    privileged: true
+    command: ["./scripts/workers"]
+    restart: unless-stopped
+    volumes:
+      - ${CONFIG_DIR:-/etc/vantory-single-host}/judge0.conf:/judge0.conf:ro
+      - ./judge0-entrypoint.sh:/vantory-entrypoint.sh:ro
+    networks: [judge-internal]
+    depends_on:
+      judge-db: {condition: service_healthy}
+      judge-redis: {condition: service_healthy}
+    mem_limit: 768m
+    cpus: 0.5
+    cpu_shares: 256
+    pids_limit: 256
+    logging: *logging
+
+  judge-db:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    env_file:
+      - {path: "${CONFIG_DIR:-/etc/vantory-single-host}/judge-db.env", format: raw}
+    volumes: ["judge-data:/var/lib/postgresql/data"]
+    networks: [judge-internal]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U judge0 -d judge0"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    mem_limit: 384m
+    cpus: 0.5
+    logging: *logging
+
+  judge-redis:
+    image: redis:7.2-bookworm
+    restart: unless-stopped
+    env_file:
+      - {path: "${CONFIG_DIR:-/etc/vantory-single-host}/judge-redis.env", format: raw}
+    command: [sh, -c, 'exec redis-server --appendonly no --maxmemory 64mb --maxmemory-policy noeviction --requirepass "$$REDIS_PASSWORD"']
+    networks: [judge-internal]
+    healthcheck:
+      test: [CMD-SHELL, 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    mem_limit: 128m
+    cpus: 0.25
+    logging: *logging
+
+networks:
+  web:
+  database: {internal: true}
+  execution-api: {internal: true}
+  judge-internal: {internal: true}
+volumes:
+  mongo-data:
+  judge-data:
+  caddy-data:
+  caddy-config:

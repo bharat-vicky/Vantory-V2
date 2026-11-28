@@ -1,0 +1,15 @@
+[Unit]
+Description=Consistent Vantory MongoDB backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/vantory
+ExecStart=/usr/bin/docker compose --env-file /etc/vantory-single-host/compose.env -f /opt/vantory/infra/single-host/compose.yaml run --rm backup
+TimeoutStartSec=2h
+Nice=10
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=strict
+PrivateTmp=true

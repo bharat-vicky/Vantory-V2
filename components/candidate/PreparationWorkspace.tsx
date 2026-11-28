@@ -1,4 +1,5 @@
 "use client";
+import {creditFetch} from "@/lib/credits/client";
 import {useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {InterviewLearningHub} from "@/components/interview/InterviewLearningPlan";
@@ -20,7 +21,7 @@ export function PreparationWorkspace(){
  const [plan,setPlan]=useState<PlanConfig>(initialPlan),[planDraft,setPlanDraft]=useState<PlanConfig>(initialPlan),[browseAll,setBrowseAll]=useState(false),[draftScope,setDraftScope]=useState("");
  const requestKey=useRef(""),requestAction=useRef("");
  async function load(){
-  const r=await fetch("/api/candidate/preparation",{cache:"no-store"});const j=await r.json();if(!r.ok)throw new Error(j.error || "Could not load your preparation.");
+  const r=await creditFetch("/api/candidate/preparation",{cache:"no-store"});const j=await r.json();if(!r.ok)throw new Error(j.error || "Could not load your preparation.");
   setTopics(j.topics);setTasks(j.tasks);setAttempts(j.attempts);setExecution(j.executionAvailable);setExercises(j.exercises);setDraftScope(j.draftScope);setPlan(j.plan);setPlanDraft(j.plan);setLoaded(true);
   setSelected(value=>{
    if(j.topics.some((t:PublicTopic)=>t.id===value))return value;
@@ -46,7 +47,7 @@ export function PreparationWorkspace(){
  useEffect(()=>{setAnswers({});requestKey.current="";},[topic?.quizSet]);
  async function savePlan(){
   setBusy(true);setNotice("");try{
-   const r=await fetch("/api/candidate/preparation",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(planDraft)});const j=await r.json();if(!r.ok)throw new Error(j.error);
+   const r=await creditFetch("/api/candidate/preparation",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(planDraft)});const j=await r.json();if(!r.ok)throw new Error(j.error);
    await load();setNotice("Preparation plan saved. Your existing practice scores are retained.");
   }catch(e){setNotice(e instanceof Error?e.message:"Could not save the plan.");}finally{setBusy(false);}
  }
@@ -54,7 +55,7 @@ export function PreparationWorkspace(){
   setBusy(true);setNotice("");try{
    if(requestAction.current!==action){requestKey.current="";requestAction.current=action;}
    if(!requestKey.current)requestKey.current=crypto.randomUUID();
-   const r=await fetch("/api/candidate/preparation",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({topicId:selected,action,quizSet:topic?.quizSet,requestKey:requestKey.current,answers:topic?.quiz.map(q=>({id:q.id,choice:answers[q.id]})),code})});const j=await r.json();if(!r.ok)throw new Error(j.error);
+   const r=await creditFetch("/api/candidate/preparation",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({topicId:selected,action,quizSet:topic?.quizSet,requestKey:requestKey.current,answers:topic?.quiz.map(q=>({id:q.id,choice:answers[q.id]})),code})});const j=await r.json();if(!r.ok)throw new Error(j.error);
    if(j.result){setResult(j.result);setResultKind(action);}requestKey.current="";
    await load();setNotice(action==="start"?"Topic marked in progress. No assessment score was added.":"Practice recorded. Review the feedback before your next attempt.");
   }catch(e){setNotice(e instanceof Error?e.message:"Could not submit. Your draft is preserved.");}finally{setBusy(false);}

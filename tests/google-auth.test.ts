@@ -209,7 +209,7 @@ test("Authentication email links cannot fall back to localhost on a deployed pro
  const keys=["NODE_ENV","NEXT_PUBLIC_APP_URL","VERCEL_ENV","VERCEL_PROJECT_PRODUCTION_URL","VERCEL_URL"];
  const values=keys.map(k=>process.env[k]);
  try{
- process.env.NODE_ENV="production";process.env.NEXT_PUBLIC_APP_URL="http://localhost:3000";process.env.VERCEL_ENV="production";process.env.VERCEL_PROJECT_PRODUCTION_URL="vantory-v2.vercel.app";
+ (process.env as Record<string,string|undefined>).NODE_ENV="production";process.env.NEXT_PUBLIC_APP_URL="http://localhost:3000";process.env.VERCEL_ENV="production";process.env.VERCEL_PROJECT_PRODUCTION_URL="vantory-v2.vercel.app";
  assert.equal(getAuthAppOrigin(),"https://vantory-v2.vercel.app");
  assert.equal(getAuthAppOrigin("https://vantory-v2.vercel.app"),"https://vantory-v2.vercel.app");
  delete process.env.VERCEL_PROJECT_PRODUCTION_URL;delete process.env.VERCEL_URL;
@@ -229,4 +229,20 @@ test("Public Google authorization uses a public callback despite stale developme
 test("Server-side authentication origin overrides the legacy public variable",async()=>{
  const {getAuthAppOrigin}=await import("../lib/auth/app-origin");const old=process.env.AUTH_APP_URL;
  try{process.env.AUTH_APP_URL="https://vantory-v2.vercel.app";assert.equal(getAuthAppOrigin("https://vantory-v2.vercel.app"),"https://vantory-v2.vercel.app");}finally{if(old===undefined)delete process.env.AUTH_APP_URL;else process.env.AUTH_APP_URL=old;}
+});
+
+
+test("Production Google callback signup creates each role and uses the public dashboard",async()=>{
+ const {createRequire}=await import("node:module");const require=createRequire(import.meta.url);
+ const {db}=await import("../lib/db");const {stubMethod}=await import("./fixtures");const {GET:callback}=await import("../app/api/auth/google/callback/route");
+ const keys=["AUTH_APP_URL","GOOGLE_CLIENT_ID","GOOGLE_CLIENT_SECRET","GOOGLE_REDIRECT_URI"];const values=keys.map(k=>process.env[k]);const originalFetch=globalThis.fetch;
+ process.env.AUTH_APP_URL="https://vantory-v2.vercel.app";process.env.GOOGLE_CLIENT_ID="fixture";process.env.GOOGLE_CLIENT_SECRET="fixture";process.env.GOOGLE_REDIRECT_URI="http://localhost:3000/api/auth/google/callback";
+ try{for(const role of ["CANDIDATE","COMPANY_ADMIN","INSTITUTE_ADMIN"] as const){
+ const cookiesWritten:Array<{name:string;options:any}>=[];let createdRole="",profileCreated=false,companyCreated=false,instituteCreated=false;
+ const context=encodeGoogleAuthContext({state:"fixture-state",role,mode:"signup",organizationName:role==="CANDIDATE"?null:"Synthetic organization"});
+ const restores=[stubMethod(require("next/headers"),"cookies",async()=>({get:(name:string)=>({value:name==="vantory_google_oauth_state"?"fixture-state":context}),set:(name:string,_value:string,options:any)=>cookiesWritten.push({name,options})})),
+ stubMethod(db.user,"findUnique",async()=>null),stubMethod(db,"$transaction",async(fn:any)=>fn({user:{create:async({data}:any)=>{createdRole=data.role;return {id:"111111111111111111111111",...data};},update:async()=>({})},profile:{create:async()=>{profileCreated=true;}},companyProfile:{create:async()=>{companyCreated=true;}},institute:{create:async()=>{instituteCreated=true;return {id:"222222222222222222222222"};}},activityLog:{create:async()=>({})}})),stubMethod(db.authSession,"deleteMany",async()=>({count:0})),stubMethod(db.authSession,"create",async()=>({}))];
+ globalThis.fetch=async(url,init)=>{if(String(url).includes("/token")){assert.equal(new URLSearchParams(String(init?.body)).get("redirect_uri"),"https://vantory-v2.vercel.app/api/auth/google/callback");return new Response(JSON.stringify({access_token:"fixture-token"}));}return new Response(JSON.stringify({sub:"fixture",email:"fixture@example.test",email_verified:true,name:"Synthetic QA"}));};
+ try{const res=await callback(new NextRequest("https://vantory-v2.vercel.app/api/auth/google/callback?state=fixture-state&code=fixture-code"));assert.equal(new URL(res.headers.get("location")!).origin,"https://vantory-v2.vercel.app");assert.equal(new URL(res.headers.get("location")!).pathname,role==="CANDIDATE"?"/dashboard":role==="COMPANY_ADMIN"?"/company/dashboard":"/institute/dashboard");assert.equal(createdRole,role);assert.equal(profileCreated,role==="CANDIDATE");assert.equal(companyCreated,role==="COMPANY_ADMIN");assert.equal(instituteCreated,role==="INSTITUTE_ADMIN");assert.ok(cookiesWritten.some(c=>c.name==="vantory_session" && c.options.httpOnly));assert.ok(cookiesWritten.filter(c=>c.name!=="vantory_session").every(c=>c.options.path==="/api/auth/google/callback" && c.options.maxAge===0));}finally{restores.reverse().forEach(r=>r());}
+ }}finally{globalThis.fetch=originalFetch;keys.forEach((k,i)=>{if(values[i]===undefined)delete process.env[k];else process.env[k]=values[i];});}
 });

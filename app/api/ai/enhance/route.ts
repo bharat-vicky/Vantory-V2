@@ -1,10 +1,11 @@
+import {meteredRoute} from "@/lib/credits/meter";
 export const maxDuration = 60;
 import { NextResponse } from "next/server";
 import { requireCandidate } from "@/lib/auth/authorization";
 import { enhanceResumeText } from "@/lib/ai/gemini";
 import { checkRateLimit } from "@/lib/rate-limit";
 
-export async function POST(request: Request) {
+async function unmeteredPOST(request: Request) {
   try {
     const user = await requireCandidate();
     if (!user) {
@@ -81,3 +82,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: errorMessage }, { status: 500 });
   }
 }
+
+export const POST=meteredRoute(unmeteredPOST,async (r)=>"enhance");

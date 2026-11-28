@@ -54,6 +54,7 @@ model AuthSession {
   userId    String    @db.ObjectId
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
+  ownerMfaAt DateTime?
   revokedAt DateTime?
   createdAt DateTime  @default(now())
 
@@ -197,6 +198,7 @@ model InterviewSession {
   readinessLevel       String?
   sessionStateJson     String                 @default("{}")
   reportSnapshotJson   String?
+  creditBookingId String?
   learningConsentJson String?
   prepPlanJson         String?
   assessmentVersion    String?
@@ -476,4 +478,54 @@ model CandidateJobWorkspace {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@unique([userId,jobId])
+}
+
+model ManagedCredential {
+ id String @id @default(auto()) @map("_id") @db.ObjectId
+ userId String @unique @db.ObjectId
+ loginId String @unique
+ createdAt DateTime @default(now())
+}
+model CreditWallet {
+ id String @id @map("_id")
+ balance Int @default(0)
+ updatedAt DateTime @updatedAt
+}
+model CreditEntry {
+ id String @id @map("_id")
+ userId String @db.ObjectId
+ actorId String? @db.ObjectId
+ amount Int
+ service String
+ reason String
+ createdAt DateTime @default(now())
+ @@index([userId,createdAt])
+}
+model OwnerTotpStep {
+ id String @id @map("_id")
+ step BigInt
+}
+
+model CreditPolicy {
+ id String @id @map("_id")
+ configJson String
+ updatedAt DateTime @updatedAt
+}
+model CreditCounter {
+ id String @id @map("_id")
+ used Int @default(0)
+}
+model CreditOperation {
+ id String @id @map("_id")
+ userId String @db.ObjectId
+ service String
+ inputHash String
+ amount Int
+ status String
+ responseJson String?
+ responseStatus Int?
+ counterIds String[]
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ @@index([userId,createdAt])
 }

@@ -1,3 +1,4 @@
+import {meteredRoute} from "@/lib/credits/meter";
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/authorization";
@@ -16,7 +17,7 @@ import {
 import { checkRateLimit } from "@/lib/rate-limit";
 import { ResumeData } from "@/lib/resume/types";
 
-export async function POST(request: Request) {
+async function unmeteredPOST(request: Request) {
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -215,3 +216,5 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const POST=meteredRoute(unmeteredPOST,async (r)=>"ats");

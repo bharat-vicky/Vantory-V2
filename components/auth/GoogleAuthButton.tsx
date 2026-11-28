@@ -1,4 +1,5 @@
 "use client";
+import {useManagedAccess} from "./useManagedAccess";
 
 import { useEffect, useState } from "react";
 import type { UserEcosystemRole } from "./RoleSelector";
@@ -58,6 +59,8 @@ export function GoogleAuthButton({
     }
   }, []);
 
+  const managed=useManagedAccess();
+  if(managed)return <p className="text-sm text-neutral-600">Use the user ID and password issued by your administrator.</p>;
   return (
     <div className="space-y-3 pt-1">
       {authError && (

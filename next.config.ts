@@ -4,6 +4,7 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   reactStrictMode: true,
   poweredByHeader: false,
+  output: process.env.SELF_HOSTED_BUILD === "true" ? "standalone" : undefined,
   async headers() {
     return [{
       source: "/:path*",
@@ -16,6 +17,7 @@ const nextConfig: NextConfig = {
     }];
   },
   experimental: {
+    ...(process.env.SELF_HOSTED_BUILD === "true" ? { cpus: 1 } : {}),
     serverActions: {
       bodySizeLimit: "10mb",
     },
