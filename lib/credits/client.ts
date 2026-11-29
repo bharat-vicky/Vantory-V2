@@ -1,5 +1,6 @@
 "use client";
 import {interviewService,type Service} from "./catalog";
+import {allowanceError,type CreditAllowance} from "./allowance";
 const retries=new Map<string,string>();
 export async function creditFetch(input:RequestInfo|URL,init?:RequestInit):Promise<Response>{
  const path=String(input);let service:Service|null=null;
@@ -15,7 +16,10 @@ export async function creditFetch(input:RequestInfo|URL,init?:RequestInit):Promi
  const quote=await fetch("/api/candidate/credits",{cache:"no-store"});if(!quote.ok)return quote;const wallet=await quote.json();if(!wallet.managed)return fetch(input,init);
  if(!wallet.config.enabled)throw new Error("Paid services are paused by your administrator.");
  const price=wallet.config.prices[service];if(wallet.balance<price)throw new Error(`This service costs ${price} credits. Your balance is ${wallet.balance}. Contact your administrator.`);
- if(!window.confirm(`Use ${price} credits for this service? Your balance: ${wallet.balance}. Failed requests return the reserved credits.`))throw new Error("Cancelled. No credits were used.");
+ const blocked=(wallet.usage as CreditAllowance[] | undefined)?.find(cap=>cap.remaining<price);
+ if(blocked)throw new Error(allowanceError(blocked,price,blocked.remaining));
+ const allowances=(wallet.usage as CreditAllowance[] | undefined)?.map(cap=>`${cap.label} allowance remaining: ${cap.remaining} credits`).join(". ") || "";
+ if(!window.confirm(`Use ${price} credits for this service? Your wallet balance: ${wallet.balance}. ${allowances}. Failed requests return the reserved credits.`))throw new Error("Cancelled. No credits were used.");
  let canonical=typeof init.body==="string"?init.body:"";
  if(init.body instanceof FormData){
   const parts=[];

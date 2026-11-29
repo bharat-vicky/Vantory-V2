@@ -202,7 +202,7 @@ export default function MockInterviewPage() {
       {viewMode === "SETUP" && (
         <InterviewSetupWizard
           onStartInterview={handleStartInterview}
-          isSubmitting={isSubmitting}
+          isSubmitting={isSubmitting} error={error}
         />
       )}
 

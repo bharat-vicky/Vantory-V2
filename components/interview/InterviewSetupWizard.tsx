@@ -26,6 +26,7 @@ export interface InterviewSetupWizardProps {
     interviewerStyle: InterviewerStyle;
   }) => void;
   isSubmitting?: boolean;
+  error?: string;
 }
 
 const DEFAULT_SAMPLE_JD = `Senior Backend Engineer — Production Role
@@ -41,7 +42,7 @@ Required Qualifications & Skills:
 - Strong hands-on proficiency in Python, FastAPI, and PostgreSQL.
 - Demonstrated experience building and consuming REST APIs.`;
 
-export function InterviewSetupWizard({ onStartInterview, isSubmitting = false }: InterviewSetupWizardProps) {
+export function InterviewSetupWizard({ onStartInterview, isSubmitting = false, error }: InterviewSetupWizardProps) {
   const [jobId,setJobId]=useState<string>();
   const [resumes, setResumes] = useState<DbResumeOption[]>([]);
   const [resumeSource, setResumeSource] = useState<"SAVED" | "UPLOAD">("SAVED");
@@ -510,6 +511,7 @@ export function InterviewSetupWizard({ onStartInterview, isSubmitting = false }:
               </div>
             </div>
 
+            {error && <p role="alert" className="rounded-xl border border-neutral-300 bg-white p-3 text-sm text-neutral-900">{error}</p>}
             <button
               type="submit"
               disabled={isSubmitting || !targetJobTitle.trim() || !jobDescription.trim() || (resumeSource === "UPLOAD" && !uploadedResumeText)}

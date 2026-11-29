@@ -6,8 +6,23 @@ import {meteredRoute} from "../lib/credits/meter";
 import {db} from "../lib/db";
 import {stubMethod} from "./fixtures";
 import {signToken} from "../lib/auth/jwt";
+import {creditWindows,allowanceError} from "../lib/credits/allowance";
+import {creditFetch} from "../lib/credits/client";
 const require=createRequire(import.meta.url);const {RequestCookies}=require("next/dist/compiled/@edge-runtime/cookies");
 const uid="111111111111111111111111";
+
+test("UTC credit windows reset correctly across year boundaries",()=>{
+ const windows=creditWindows(uid,DEFAULT_CONFIG,new Date("2026-12-31T23:59:00Z"));
+ assert.equal(windows[0].resetsAt,"2027-01-01T00:00:00.000Z");
+ assert.equal(windows[1].resetsAt,"2027-01-01T00:00:00.000Z");
+ assert.match(allowanceError(windows[0],3,2),/2 remain/);
+});
+test("Client rejects the reported 3152-wallet / 2-daily-allowance case before confirmation or POST",async()=>{
+ let calls=0;
+ const cap={...creditWindows(uid,DEFAULT_CONFIG)[0],used:48,remaining:2};
+ const restore=stubMethod(globalThis,"fetch",async()=>{calls++;return Response.json({managed:true,balance:3152,config:{...DEFAULT_CONFIG,enabled:true},usage:[cap]});});
+ try{await assert.rejects(()=>creditFetch("/api/ats/analyze",{method:"POST",body:"{}"}),/Your daily spending cap is 50 credits; 2 remain/);assert.equal(calls,1);}finally{restore();}
+});
 test("Service prices and usage caps reject fractions, zero, missing prices and oversized values",()=>{
  assert.equal(interviewService(10),"interview10");assert.equal(interviewService(30),"interview30");assert.equal(interviewService(45),"interview45");
  for(const config of [{...DEFAULT_CONFIG,userDaily:0},{...DEFAULT_CONFIG,globalDaily:1.5},{...DEFAULT_CONFIG,prices:{}},{...DEFAULT_CONFIG,prices:{...DEFAULT_CONFIG.prices,ats:-3}}])assert.throws(()=>validateCreditConfig(config));
