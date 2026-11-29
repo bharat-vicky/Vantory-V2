@@ -1,6 +1,6 @@
 import {createHmac,timingSafeEqual} from "node:crypto";
 import {db} from "@/lib/db";
-import {getSession} from "./session";
+import {getSession,OWNER_COOKIE_NAME} from "./session";
 import {ApiError} from "@/lib/api-error";
 export const managedAccess=()=>process.env.MANAGED_ACCESS_ENABLED==="true";
 export function normalizeLoginId(value:unknown){
@@ -22,7 +22,8 @@ export function matchingTotpStep(secret:string,code:unknown,now=Date.now()){
  return null;
 }
 export async function requireOwner(){
- const session=await getSession();const owner=process.env.OWNER_USER_ID;
+ // Accept existing owner sessions during migration; new logins use a separate cookie.
+ const session=await getSession(OWNER_COOKIE_NAME) || await getSession();const owner=process.env.OWNER_USER_ID;
  if(!owner || !session || session.userId!==owner)throw new ApiError("Owner access required.",403);
  const [user,stored]=await Promise.all([db.user.findUnique({where:{id:owner}}),db.authSession.findUnique({where:{sessionId:session.sessionId}})]);
  if(!user || !user.isActive || !stored?.ownerMfaAt || Date.now()-stored.ownerMfaAt.getTime()>30*60000)throw new ApiError("Sign in again with your authenticator to manage the platform.",403);

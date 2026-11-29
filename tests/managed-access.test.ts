@@ -30,8 +30,38 @@ import {loginUser} from "../lib/services/auth/login";
 import {POST as register} from "../app/api/auth/register/route";
 import {POST as verifyEmail} from "../app/api/auth/email-verification/complete/route";
 import {POST as resetPassword} from "../app/api/auth/password-reset/complete/route";
+import {setSessionCookie,getSession,OWNER_COOKIE_NAME,COOKIE_NAME} from "../lib/auth/session";
+import {requireCandidate} from "../lib/auth/authorization";
+import {logoutUser} from "../lib/services/auth/logout";
 const require=createRequire(import.meta.url);
 const {RequestCookies}=require("next/dist/compiled/@edge-runtime/cookies");
+
+test("Owner and candidate logins coexist without replacing each other's identity; logout clears both",async()=>{
+ const previousOwner=process.env.OWNER_USER_ID,previousMode=process.env.MANAGED_ACCESS_ENABLED;
+ const ownerId="111111111111111111111111",candidateId="222222222222222222222222";
+ process.env.OWNER_USER_ID=ownerId;process.env.MANAGED_ACCESS_ENABLED="true";
+ const jar=new RequestCookies(new Headers()),sessions=new Map<string,any>();
+ const restores=[stubMethod(require("next/headers"),"cookies",async()=>jar),
+ stubMethod(db.authSession,"deleteMany",async()=>({count:0})),
+ stubMethod(db.authSession,"create",async({data}:any)=>{sessions.set(data.sessionId,{...data,revokedAt:null,ownerMfaAt:data.userId===ownerId?new Date():null});return data;}),
+ stubMethod(db.authSession,"findUnique",async({where}:any)=>sessions.get(where.sessionId)||null),
+ stubMethod(db.authSession,"updateMany",async({where,data}:any)=>{const s=sessions.get(where.sessionId);if(s)Object.assign(s,data);return {count:s?1:0};}),
+ stubMethod(db.user,"findUnique",async({where}:any)=>({id:where.id,name:"Fixture",email:"fixture@example.test",role:"CANDIDATE",isActive:true,emailVerifiedAt:null,createdAt:new Date(),profile:null})),
+ stubMethod(db.managedCredential,"findUnique",async()=>({loginId:"fixture"})),
+ stubMethod(db.activityLog,"create",async()=>({}))];
+ try{
+  await setSessionCookie({userId:candidateId,role:"CANDIDATE",email:"candidate@example.test"});const candidateCookie=jar.get(COOKIE_NAME)?.value;
+  await setSessionCookie({userId:ownerId,role:"CANDIDATE",email:"owner@example.test"},OWNER_COOKIE_NAME);
+  assert.equal(jar.get(COOKIE_NAME)?.value,candidateCookie);
+  assert.equal((await requireCandidate()).id,candidateId);assert.equal((await requireOwner()).id,ownerId);
+  const ownerCookie=jar.get(OWNER_COOKIE_NAME)?.value;
+  await setSessionCookie({userId:candidateId,role:"CANDIDATE",email:"candidate@example.test"});
+  assert.equal(jar.get(OWNER_COOKIE_NAME)?.value,ownerCookie);assert.equal((await requireOwner()).id,ownerId);
+  await logoutUser();assert.equal(await getSession(),null);assert.equal(await getSession(OWNER_COOKIE_NAME),null);
+  await setSessionCookie({userId:ownerId,role:"CANDIDATE",email:"owner@example.test"});
+  await assert.rejects(()=>requireCandidate(),(e:any)=>e.status===403 && e.code==="OWNER_SESSION" && /candidate user ID/.test(e.message));
+ }finally{restores.reverse().forEach(r=>r());if(previousOwner===undefined)delete process.env.OWNER_USER_ID;else process.env.OWNER_USER_ID=previousOwner;if(previousMode===undefined)delete process.env.MANAGED_ACCESS_ENABLED;else process.env.MANAGED_ACCESS_ENABLED=previousMode;}
+});
 test("Managed access closes public registration and email recovery before touching storage",async()=>{
  const old=process.env.MANAGED_ACCESS_ENABLED;process.env.MANAGED_ACCESS_ENABLED="true";
  try{for(const route of [register,verifyEmail,resetPassword])assert.equal((await route(new Request("https://example.test/api/auth",{method:"POST",body:"{}"}))).status,403);}

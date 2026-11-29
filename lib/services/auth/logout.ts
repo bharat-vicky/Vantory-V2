@@ -1,4 +1,4 @@
-import { clearSessionCookie, getSession } from "@/lib/auth/session";
+import { clearSessionCookie, getSession, OWNER_COOKIE_NAME } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 
 export async function logoutUser() {
@@ -20,5 +20,6 @@ export async function logoutUser() {
   }
 
   await clearSessionCookie();
+  await clearSessionCookie(OWNER_COOKIE_NAME);
   return { success: true };
 }

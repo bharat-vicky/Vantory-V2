@@ -2,7 +2,7 @@ import {NextResponse} from "next/server";
 import {cookies} from "next/headers";
 import {db} from "@/lib/db";
 import {verifyPassword} from "@/lib/auth/password";
-import {setSessionCookie,COOKIE_NAME} from "@/lib/auth/session";
+import {setSessionCookie,OWNER_COOKIE_NAME} from "@/lib/auth/session";
 import {verifyToken} from "@/lib/auth/jwt";
 import {matchingTotpStep} from "@/lib/auth/managed";
 import {authRequestLimit} from "@/lib/auth/request-rate-limit";
@@ -17,7 +17,7 @@ export async function POST(r:Request){try{
  const step=matchingTotpStep(secret,b.code);if(step===null)throw new ApiError("Invalid owner credentials or authenticator code.",401);
  // A unique document for each owner/time step prevents concurrent replay.
  try{await db.ownerTotpStep.create({data:{id:owner+":"+step,step:BigInt(step)}});}catch{throw new ApiError("This authenticator code was already used. Wait for the next code.",401);}
- await setSessionCookie({userId:u.id,role:u.role,email:u.email});const cookie=(await cookies()).get(COOKIE_NAME);const session=cookie && await verifyToken(cookie.value);
+ await setSessionCookie({userId:u.id,role:u.role,email:u.email},OWNER_COOKIE_NAME);const cookie=(await cookies()).get(OWNER_COOKIE_NAME);const session=cookie && await verifyToken(cookie.value);
  if(!session)throw new ApiError("Could not establish owner session.",503);
  await db.authSession.update({where:{sessionId:session.sessionId},data:{ownerMfaAt:new Date()}});
  return NextResponse.json({success:true});

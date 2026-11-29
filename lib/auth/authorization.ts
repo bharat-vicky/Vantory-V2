@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { getSession } from "./session";
 import { db } from "@/lib/db";
+import {ApiError} from "@/lib/api-error";
 
 export interface SafeUser {
   id: string;
@@ -85,7 +86,7 @@ export async function requireUser(): Promise<SafeUser> {
  */
 export async function requireCandidate(): Promise<SafeUser> {
   const user = await requireUser();
-  if(process.env.MANAGED_ACCESS_ENABLED==="true" && (user.role==="SUPER_ADMIN" || user.id===process.env.OWNER_USER_ID))throw new Error("Forbidden. Use the owner panel.");
+  if(process.env.MANAGED_ACCESS_ENABLED==="true" && (user.role==="SUPER_ADMIN" || user.id===process.env.OWNER_USER_ID))throw new ApiError("You are signed in as the owner. Sign in with the candidate user ID to use this service.",403,"OWNER_SESSION");
   if (!["CANDIDATE", "INSTITUTE_STUDENT"].includes(user.role)) {
     throw new Error("Forbidden. Candidate access required.");
   }
