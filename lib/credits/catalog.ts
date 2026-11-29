@@ -1,6 +1,6 @@
 export const DEFAULT_PRICES={ats:3,enhance:2,careerReview:2,interview10:10,interview20:18,interview30:25,interview45:35,reassessment:2,execution:1};
 export type Service=keyof typeof DEFAULT_PRICES;
-export type CreditConfig={prices:Record<Service,number>;userDaily:number;userMonthly:number;globalDaily:number;enabled:boolean};
+export type CreditConfig={prices:Record<Service,number>;userDaily:number;userMonthly:number;globalDaily:number;enabled:boolean;testing?:true};
 export const DEFAULT_CONFIG:CreditConfig={prices:DEFAULT_PRICES,userDaily:50,userMonthly:500,globalDaily:500,enabled:false};
 export function validateCreditConfig(value:unknown):CreditConfig{
  const b=value as CreditConfig;

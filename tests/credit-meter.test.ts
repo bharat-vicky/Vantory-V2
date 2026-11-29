@@ -6,7 +6,7 @@ import {meteredRoute} from "../lib/credits/meter";
 import {db} from "../lib/db";
 import {stubMethod} from "./fixtures";
 import {signToken} from "../lib/auth/jwt";
-import {creditWindows,allowanceError} from "../lib/credits/allowance";
+import {creditWindows,allowanceError,testingCreditConfig} from "../lib/credits/allowance";
 import {creditFetch} from "../lib/credits/client";
 const require=createRequire(import.meta.url);const {RequestCookies}=require("next/dist/compiled/@edge-runtime/cookies");
 const uid="111111111111111111111111";
@@ -33,7 +33,7 @@ async function fixture(run:(f:any)=>Promise<void>){
  const token=await signToken({userId:uid,role:"CANDIDATE",email:"fixture@example.test",sessionId:crypto.randomUUID()});
  const f:any={balance:10,operations:new Map(),counters:new Map(),entries:[],calls:0,config:{...DEFAULT_CONFIG,enabled:true},status:200};
  const restores=[stubMethod(require("next/headers"),"cookies",async()=>new RequestCookies(new Headers({cookie:"vantory_session="+token}))),stubMethod(db.authSession,"findUnique",async()=>({userId:uid,revokedAt:null,expiresAt:new Date(Date.now()+60000)})),stubMethod(db.user,"findUnique",async()=>({id:uid,role:"CANDIDATE",isActive:true,emailVerifiedAt:new Date(),createdAt:new Date()})),stubMethod(db.managedCredential,"findUnique",async()=>({loginId:"student"})),
- stubMethod(db.creditPolicy,"findUnique",async()=>({configJson:JSON.stringify(f.config)})),
+ stubMethod(db.creditPolicy,"findUnique",async({where}:any)=>where.id==="platform"?{configJson:JSON.stringify(f.config)}:f.override?{configJson:JSON.stringify(f.override)}:null),
  stubMethod(db.creditOperation,"findUnique",async({where}:any)=>f.operations.get(where.id)),
  stubMethod(db.creditOperation,"create",async({data}:any)=>{if(f.operations.has(data.id))throw new Error("duplicate");f.operations.set(data.id,{...data});return data;}),
  stubMethod(db.creditOperation,"updateMany",async({where,data}:any)=>{const op=f.operations.get(where.id);if(op?.status!==where.status)return {count:0};Object.assign(op,data);return {count:1};}),
@@ -73,3 +73,23 @@ test("Sequential competing requests cannot spend the final credits twice",async(
 test("User daily and monthly counters and the global counter all enforce their own limits",async()=>{
  for(const cap of ["userDaily","userMonthly","globalDaily"])await fixture(async f=>{f.config[cap]=3;assert.equal((await f.route(f.request("first-request-000001"))).status,200);assert.equal((await f.route(f.request("second-request-00002"))).status,429);assert.equal(f.calls,1);assert.equal(f.balance,7);});
 });
+
+ test("Testing allowance isolates tester usage and keeps live service prices and pause controls",()=>{
+ const config=testingCreditConfig({...DEFAULT_CONFIG,prices:{...DEFAULT_CONFIG.prices,ats:7}},{testing:true,userDaily:10000,userMonthly:100000,testDaily:10000});
+ assert.equal(config.enabled,false);assert.equal(config.prices.ats,7);
+ const normal=creditWindows(uid,DEFAULT_CONFIG),testing=creditWindows(uid,config);
+ assert.equal(normal[2].id.startsWith("global:"),true);assert.equal(testing[2].id.startsWith("testing:"+uid+":"),true);
+ assert.equal(testing[0].limit,10000);assert.equal(testing[1].limit,100000);
+ assert.throws(()=>testingCreditConfig(DEFAULT_CONFIG,{testing:true,userDaily:-1,userMonthly:100000,testDaily:10000}));
+ });
+
+ test("Tester charges use a separate counter even when the ordinary platform cap is full",async()=>fixture(async f=>{
+ const globalId=creditWindows(uid,f.config)[2].id;f.counters.set(globalId,f.config.globalDaily);
+ f.override={testing:true,userDaily:10000,userMonthly:100000,testDaily:10000};
+ assert.equal((await f.route(f.request())).status,200);
+ assert.equal(f.counters.get(globalId),500);
+ assert.equal(f.counters.get(creditWindows(uid,testingCreditConfig(f.config,f.override))[2].id),3);
+ f.override=null;
+ assert.equal((await f.route(f.request("ordinary-request-0001"))).status,429);
+ assert.equal(f.balance,7);
+ }));

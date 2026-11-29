@@ -4,8 +4,8 @@ import {ApiError,apiError} from "@/lib/api-error";
 import {requireCandidate} from "@/lib/auth/authorization";
 import {managedAccess} from "@/lib/auth/managed";
 import {DEFAULT_CONFIG,validateCreditConfig,type Service} from "./catalog";
-import {creditWindows,allowanceError} from "./allowance";
-export async function creditConfig(){const p=await db.creditPolicy.findUnique({where:{id:"platform"}});return p?validateCreditConfig(JSON.parse(p.configJson)):DEFAULT_CONFIG;}
+import {creditWindows,allowanceError,testingCreditConfig} from "./allowance";
+export async function creditConfig(userId?:string){const p=await db.creditPolicy.findUnique({where:{id:"platform"}});const base=p?validateCreditConfig(JSON.parse(p.configJson)):DEFAULT_CONFIG;if(!userId)return base;const override=await db.creditPolicy.findUnique({where:{id:"user:"+userId}});return override?testingCreditConfig(base,JSON.parse(override.configJson)):base;}
 async function transaction<T>(fn:Parameters<typeof db.$transaction>[0]):Promise<T>{
  for(let attempt=0;;attempt++){try{return await db.$transaction(fn) as T;}catch(e){if(attempt>=3 || !(e && typeof e==="object" && "code" in e && e.code==="P2034"))throw e;}}
 }
@@ -13,7 +13,7 @@ export function meteredRoute<C>(handler:(r:Request,c:C)=>Promise<Response>,servi
  return async(r:Request,c?:C):Promise<Response>=>{try{
  if(!managedAccess())return handler(r,c as C);
  const user=await requireCandidate();const service=await serviceFor(r.clone());if(!service)return handler(r,c as C);
- const config=await creditConfig();if(!config.enabled)throw new ApiError("Paid services are paused by the administrator.",503);
+ const config=await creditConfig(user.id);if(!config.enabled)throw new ApiError("Paid services are paused by the administrator.",503);
  const key=r.headers.get("Idempotency-Key");if(!key || !/^[\w-]{16,80}$/.test(key))throw new ApiError("Review the service credit cost before submitting.",428);
  const amount=config.prices[service];if(r.headers.get("X-Credit-Price")!==String(amount))throw new ApiError("The credit price changed. Review the current price and submit again.",409);
  const raw=await r.clone().arrayBuffer();if(raw.byteLength>12*1024*1024)throw new ApiError("Request too large.",413);
